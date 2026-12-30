@@ -94,3 +94,17 @@ export function paraSrt(tempos, maximo = 38) {
   }
   return new Blob([blocos.join('\n')], { type: 'application/x-subrip' });
 }
+
+/** Altura das barras da onda (0 a 1), a partir do WAV. */
+export async function alturas(wav, barras) {
+  const som = new Int16Array(await wav.slice(44).arrayBuffer());
+  const passo = som.length / barras;
+  const h = Array.from({ length: barras }, (_, i) => {
+    let soma = 0;
+    let n = 0;
+    for (let j = Math.floor(i * passo); j < (i + 1) * passo && j < som.length; j += 4, n++) soma += som[j] ** 2;
+    return Math.sqrt(soma / Math.max(1, n));
+  });
+  const pico = Math.max(...h, 1);
+  return h.map((x) => x / pico);
+}

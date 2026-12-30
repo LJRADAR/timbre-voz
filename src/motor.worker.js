@@ -1,5 +1,4 @@
 import { aparar } from './audio.js';
-import { prepararParaFala } from './texto.js';
 
 const MOTORES = {
   kokoro: () => import('./motores/kokoro.js'),
@@ -40,7 +39,7 @@ onmessage = async ({ data }) => {
       // Dá vez a um "parar" que tenha chegado
       await new Promise((r) => setTimeout(r));
       if (pedidoAtual !== id) return;
-      const { partes, taxa } = await falar(prepararParaFala(frases[i].texto), voz, velocidade);
+      const { partes, taxa } = await falar(frases[i].fala, voz, velocidade);
       const audio = juntar(partes.map((p) => aparar(p, taxa)));
       postMessage({ tipo: 'frase', id, i, audio, taxa }, [audio.buffer]);
     }

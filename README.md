@@ -8,6 +8,8 @@ Texto em voz, em português do Brasil, direto no navegador. Sem cadastro e sem s
 
 - 67 vozes: 6 brasileiras, 10 em alta definição e 51 estrangeiras que falam português com sotaque
 - Amostra de cada voz, mistura entre as do Kokoro e controle de velocidade
+- Busca, filtros e vozes favoritas
+- Modelos de roteiro e pronúncia ensinada por você (Reels: "rils")
 - Lê por extenso valores, medidas, horas, datas, telefones e abreviações
 - Acompanha a leitura frase por frase; toque numa frase para ouvir a partir dela
 - Baixa em MP3, WAV e legenda (.srt) já no tempo da voz

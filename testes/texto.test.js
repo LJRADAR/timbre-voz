@@ -19,3 +19,8 @@ test('frase longa vira trechos curtos sem perder texto', () => {
   assert.ok(t.length > 1 && t.every((f) => f.texto.length <= 201));
   assert.equal(t.map((f) => f.texto).join(' '), longa);
 });
+test('pronúncia ensinada troca só a palavra inteira', async () => {
+  const { aplicarPronuncias } = await import('../src/texto.js');
+  const l = [{ de: 'reels', para: 'rils' }, { de: 'C++', para: 'cê mais mais' }];
+  assert.equal(aplicarPronuncias('Reels, reelsão e C++.', l), 'rils, reelsão e cê mais mais.');
+});

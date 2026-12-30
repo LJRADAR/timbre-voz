@@ -268,3 +268,11 @@ function cortarLonga(frase) {
   if (resto) partes.push({ texto: resto, pausa: 0.28 });
   return partes;
 }
+
+/** Troca palavras pela pronúncia que a pessoa ensinou: [{ de, para }]. */
+export function aplicarPronuncias(texto, lista) {
+  return lista.reduce((t, { de, para }) => {
+    const seguro = de.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+    return t.replace(new RegExp(`(?<![${L}])${seguro}(?![${L}])`, 'giu'), () => para);
+  }, texto);
+}
