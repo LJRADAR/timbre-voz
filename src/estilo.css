@@ -195,7 +195,7 @@ form button { grid-column: 1 / -1; min-height: 48px; border-radius: 12px; backgr
   .biblioteca { grid-area: lista; padding: 0 20px 24px 28px; scrollbar-width: thin; scrollbar-color: var(--relevo) transparent; }
   .busca { margin-inline: 0; padding: 6px 0 10px; }
   .filtros { gap: 5px; }
-  .filtros button { padding: 0 10px; font-size: 0.86rem; }
+  .filtros button { flex: 1 1 auto; padding: 0 6px; font-size: 0.85rem; }
   body:not([data-aba='gravacoes']) #painel-gravacoes, body[data-aba='gravacoes'] #painel-vozes { display: none; }
   .palco { padding: 0 56px 24px 44px; }
   .elenco { pointer-events: none; gap: 22px; padding: 4px 0 24px; }
