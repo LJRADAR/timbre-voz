@@ -24,8 +24,8 @@ test('monta áudio, tempos e legenda', async () => {
 });
 test('catálogo: ids únicos e motor certo', async () => {
   const { VOZES, motorDe } = await import('../src/vozes.js');
-  assert.equal(VOZES.length, 68);
-  assert.equal(new Set(VOZES.map((v) => v.id)).size, 68);
+  assert.equal(VOZES.length, 67);
+  assert.equal(new Set(VOZES.map((v) => v.id)).size, 67);
   assert.deepEqual(['pf_dora', 'piper:faber', 'super:F1'].map(motorDe), ['kokoro', 'piper', 'super']);
 });
 test('sons do Piper: começo, fim, separador e til decomposto', async () => {

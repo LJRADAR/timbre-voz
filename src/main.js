@@ -366,7 +366,7 @@ function desenharAjustes() {
     ...GRUPOS.map((g) => {
       const o = document.createElement('optgroup');
       o.label = g.nome;
-      o.append(...g.vozes.filter((x) => x.id !== v.id && motorDe(x.id) === 'kokoro').map((x) => new Option(x.nome, x.id)));
+      o.append(...g.vozes.filter((x) => x.id !== v.id && motorDe(x.id) === 'kokoro').map((x) => new Option(x.tipo.includes(',') ? `${x.nome} (${x.tipo.split(', ')[1]})` : x.nome, x.id)));
       return o;
     }).filter((o) => o.children.length),
   );

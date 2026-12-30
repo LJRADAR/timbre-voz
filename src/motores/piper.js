@@ -14,8 +14,7 @@ export async function abrir({ base, threads, avisar }) {
     if (atual?.nome === nome) return atual;
     await atual?.sessao.release();
     atual = undefined;
-    const q = nome === 'edresson' ? 'low' : 'medium';
-    const url = `${RAIZ}/${nome}/${q}/pt_BR-${nome}-${q}.onnx`;
+    const url = `${RAIZ}/${nome}/medium/pt_BR-${nome}-medium.onnx`;
     const [cfg, modelo] = await baixarTudo([`${url}.json`, url], avisar);
     const config = JSON.parse(new TextDecoder().decode(cfg));
     const sessao = await ort.InferenceSession.create(modelo, { executionProviders: ['wasm'] });

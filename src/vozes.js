@@ -15,7 +15,6 @@ export const GRUPOS = [
       { id: 'piper:faber', nome: 'Faber', tipo: 'masculina' },
       { id: 'piper:cadu', nome: 'Cadu', tipo: 'masculina' },
       { id: 'piper:jeff', nome: 'Jeff', tipo: 'masculina' },
-      { id: 'piper:edresson', nome: 'Edresson', tipo: 'masculina, som de telefone' },
     ],
   },
   {

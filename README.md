@@ -6,7 +6,7 @@ Texto em voz, em português do Brasil, direto no navegador. Sem cadastro e sem s
 
 ## O que faz
 
-- 68 vozes: 7 brasileiras, 10 em alta definição e 51 estrangeiras que falam português com sotaque
+- 67 vozes: 6 brasileiras, 10 em alta definição e 51 estrangeiras que falam português com sotaque
 - Amostra de cada voz, mistura entre as do Kokoro e controle de velocidade
 - Lê por extenso valores, medidas, horas, datas, telefones e abreviações
 - Acompanha a leitura frase por frase; toque numa frase para ouvir a partir dela
@@ -32,7 +32,7 @@ O branch `main` tem o código e o `gh-pages` tem o site pronto (conteúdo da pas
 GPL-3.0, porque inclui o [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (reduzido ao português, a partir do pacote [@echogarden/espeak-ng-emscripten](https://github.com/echogarden-project/espeak-ng-emscripten)).
 
 - Modelo e vozes: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), Apache-2.0
-- Vozes [Piper](https://huggingface.co/rhasspy/piper-voices): Faber, Cadu e Jeff (CC0) e Edresson ([TTS-Portuguese Corpus](https://github.com/Edresson/TTS-Portuguese-Corpus), CC BY 4.0)
+- Vozes [Piper](https://huggingface.co/rhasspy/piper-voices): Faber, Cadu e Jeff (CC0)
 - [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE): tem regras de uso que valem para quem usa o app, entre elas não imitar pessoas sem autorização e avisar que o conteúdo foi gerado por máquina. O código segue o exemplo oficial (MIT, Supertone Inc.)
 - Execução no navegador: [Transformers.js](https://github.com/huggingface/transformers.js), Apache-2.0
 - MP3: [lamejs](https://www.npmjs.com/package/@breezystack/lamejs), LGPL-3.0
