@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timbre: texto em voz, em português</title>
+<meta name="description" content="Escreva o roteiro, escolha entre 67 vozes e ouça em português. Grátis, sem cadastro, direto no navegador.">
+<meta name="theme-color" content="#070d1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+  <script type="module" crossorigin src="./assets/index-Cytg01xL.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-56tgvtRH.css">
+</head>
+<body data-aba="roteiro" data-tela="roteiro">
+<svg hidden>
+  <symbol id="i-tocar" viewBox="0 0 24 24"><path d="M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.6-7.2a.8.8 0 0 0 0-1.4L8.7 4.1a.8.8 0 0 0-1.2.7z"/></symbol>
+  <symbol id="i-pausar" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/></symbol>
+  <symbol id="i-coracao" viewBox="0 0 24 24"><path d="M12 20.2S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 10.9-8.5 10.9z"/></symbol>
+  <symbol id="i-roteiro" viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h9"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10.5 9v6l4.5-3z"/></symbol>
+  <symbol id="i-vozes" viewBox="0 0 24 24"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"/></symbol>
+  <symbol id="i-gravacoes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+</svg>
+<div class="luz" aria-hidden="true"></div>
+
+<header class="topo">
+  <h1 class="marca"><svg aria-hidden="true"><use href="#i-vozes"/></svg>Timbre</h1>
+  <nav class="telas" aria-label="Telas"><button type="button" data-ir="roteiro">Roteiro</button><button type="button" data-ir="video">Vídeo</button></nav>
+  <button type="button" class="quieto" id="abrir-pronuncia">Pronúncia</button>
+  <button type="button" class="quieto" id="abrir-sobre">Sobre</button>
+</header>
+
+<nav class="abas" aria-label="Seções">
+  <button type="button" data-ir="roteiro"><svg aria-hidden="true"><use href="#i-roteiro"/></svg>Roteiro</button>
+  <button type="button" data-ir="video"><svg aria-hidden="true"><use href="#i-video"/></svg>Vídeo</button>
+  <button type="button" data-ir="vozes"><svg aria-hidden="true"><use href="#i-vozes"/></svg>Vozes</button>
+  <button type="button" data-ir="gravacoes"><svg aria-hidden="true"><use href="#i-gravacoes"/></svg>Gravações</button>
+</nav>
+
+<aside class="biblioteca">
+  <section id="painel-vozes" aria-label="Vozes">
+    <div class="busca">
+      <input type="search" id="busca" placeholder="Buscar voz" aria-label="Buscar voz" autocomplete="off">
+      <div class="filtros" id="filtros" role="group" aria-label="Filtrar vozes">
+        <button type="button" data-filtro="todas">Todas</button>
+        <button type="button" data-filtro="favoritas">Favoritas</button>
+        <button type="button" data-filtro="feminina">Mulheres</button>
+        <button type="button" data-filtro="masculina">Homens</button>
+      </div>
+      <p id="situacao-vozes" role="status"></p>
+    </div>
+    <div id="lista-vozes"></div>
+  </section>
+  <section id="painel-gravacoes" aria-label="Gravações">
+    <p class="nota">Ficam guardadas só neste aparelho.</p>
+    <ul id="lista-gravacoes"></ul>
+  </section>
+</aside>
+
+<main class="palco">
+  <button type="button" class="elenco" id="ir-vozes">
+    <span class="capa grande" id="capa"></span>
+    <span class="quem"><strong id="voz-nome"></strong><small id="voz-tipo"></small></span>
+    <span class="trocar">Trocar</span>
+  </button>
+
+  <div class="papel">
+    <textarea id="roteiro" maxlength="20000" placeholder="O que essa voz vai dizer?" aria-label="Texto do roteiro" spellcheck="true" lang="pt-BR"></textarea>
+    <div id="leitura" hidden></div>
+    <div class="modelos" id="modelos" hidden><p>Comece por um modelo</p></div>
+  </div>
+  <p class="rodape-papel"><span id="contagem"></span><button type="button" class="quieto" id="ver-lido" aria-expanded="false">Como será lido</button><button type="button" class="quieto" id="acao-papel"></button></p>
+  <p id="lido" hidden></p>
+
+  <div class="ajustes">
+    <label class="ajuste"><span>Velocidade <output id="velocidade-valor"></output></span><input type="range" id="velocidade" min="0.7" max="1.4" step="0.05"></label>
+    <label class="ajuste"><span>Pausas</span><select id="pausas"><option value="0.5">Curtas</option><option value="1">Normais</option><option value="1.8">Longas</option></select></label>
+    <label class="ajuste" id="linha-misturar"><span>Misturar com</span><select id="misturar"></select></label>
+    <label class="ajuste" id="linha-mistura" hidden><span>Segunda voz <output id="mistura-valor"></output></span><input type="range" id="mistura" min="10" max="90" step="5"></label>
+  </div>
+
+  <div class="acao">
+    <p id="situacao" role="status"></p>
+    <button type="button" id="gerar" class="gerar"><span class="cheio" aria-hidden="true"></span><span id="gerar-texto">Gerar voz</span></button>
+  </div>
+</main>
+
+<section class="estudio" aria-label="Trocar vozes de um vídeo">
+  <div id="entrada">
+    <h2>Troque as vozes de um vídeo</h2>
+    <p>Traga um vídeo pronto, do Flow ou de onde quiser. O app ouve as falas, separa quem fala e coloca as vozes que você escolher.</p>
+    <label class="soltar" id="soltar"><svg aria-hidden="true"><use href="#i-video"/></svg><strong>Escolher vídeo</strong><span>MP4 ou MOV, até 3 minutos</span><input type="file" id="arquivo" accept="video/*"></label>
+    <label class="ajuste"><span>Reconhecimento das falas</span><select id="qualidade"><option value="rapido">Rápido (baixa cerca de 80 MB)</option><option value="preciso">Preciso (baixa cerca de 250 MB)</option></select></label>
+    <p class="nota">O vídeo não sai do seu aparelho.</p>
+  </div>
+  <div id="mesa" hidden>
+    <div class="tela-video">
+      <video id="previa-video" playsinline controls preload="auto"></video>
+      <div class="lados" id="lados" role="group" aria-label="Comparar" hidden><button type="button" data-lado="antes">Antes</button><button type="button" data-lado="depois">Depois</button></div>
+      <div class="saidas" id="saidas-video" hidden>
+        <button type="button" id="baixar-video">Baixar vídeo</button>
+        <button type="button" id="legenda-video">Legenda</button>
+        <button type="button" id="enviar-video" hidden>Enviar</button>
+      </div>
+      <button type="button" class="quieto" id="outro-video">Trazer outro vídeo</button>
+    </div>
+    <div class="trabalho">
+      <div id="pessoas"></div>
+      <ul id="falas"></ul>
+      <label class="ajuste" id="linha-fundo"><span>Som original do vídeo</span><select id="fundo"><option value="manter">Manter entre as falas</option><option value="tirar">Tirar tudo</option></select></label>
+      <div class="acao">
+        <p id="situacao-video" role="status"></p>
+        <button type="button" id="trocar-vozes" class="gerar"><span class="cheio" aria-hidden="true"></span><span id="trocar-texto">Trocar as vozes</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer id="tocador" hidden>
+  <button type="button" id="tocar" aria-label="Ouvir"><svg aria-hidden="true"><use href="#i-tocar"/></svg></button>
+  <div class="onda"><canvas id="onda" aria-hidden="true"></canvas><input type="range" id="posicao" min="0" max="1" step="0.01" value="0" aria-label="Posição do áudio"></div>
+  <span id="tempo"></span>
+  <div class="saidas">
+    <button type="button" id="baixar-mp3">MP3</button>
+    <button type="button" id="baixar-wav">WAV</button>
+    <button type="button" id="baixar-srt">Legenda</button>
+    <button type="button" id="compartilhar" hidden>Enviar</button>
+  </div>
+</footer>
+
+<dialog id="pronuncia" aria-labelledby="t-pronuncia">
+  <div class="cabeca"><h2 id="t-pronuncia">Pronúncia</h2><button type="button" class="quieto" data-fechar>Fechar</button></div>
+  <p class="nota">Uma palavra saiu errada? Escreva do jeito que ela deve soar. Vale para todas as vozes.</p>
+  <form id="nova-pronuncia">
+    <label>Palavra<input id="p-de" required maxlength="60" placeholder="Reels" autocapitalize="off" autocomplete="off"></label>
+    <label>Como falar<input id="p-para" required maxlength="80" placeholder="rils" autocapitalize="off" autocomplete="off"></label>
+    <button type="submit">Adicionar</button>
+  </form>
+  <ul id="lista-pronuncia"></ul>
+</dialog>
+
+<dialog id="sobre" aria-labelledby="t-sobre">
+  <div class="cabeca"><h2 id="t-sobre">Sobre o Timbre</h2><button type="button" class="quieto" data-fechar>Fechar</button></div>
+  <p>A voz é criada no seu aparelho: o texto não é enviado a nenhum servidor.</p>
+  <p>As vozes de alta definição têm regras de uso. Entre elas: não imitar pessoas sem autorização e avisar que o conteúdo foi feito por IA. <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE">Ler a licença</a></p>
+  <p class="nota">Software livre (GPL-3.0). Reconhecimento de fala: <a href="https://huggingface.co/onnx-community/whisper-base_timestamped">Whisper</a> e <a href="https://huggingface.co/onnx-community/pyannote-segmentation-3.0">pyannote</a>. Vídeo: <a href="https://mediabunny.dev">Mediabunny</a>. Vozes: <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a>, <a href="https://huggingface.co/rhasspy/piper-voices">Piper</a> e <a href="https://huggingface.co/Supertone/supertonic-3">Supertonic 3</a>. Pronúncia: <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a>. A leitura de números nasceu na nossa edição do <a href="https://github.com/jamiepine/voicebox">Voicebox</a>. <a href="https://github.com/LJRADAR/timbre-voz">Código deste app</a></p>
+</dialog>
+<audio id="audio" preload="auto"></audio>
+</body>
+</html>
