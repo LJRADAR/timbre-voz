@@ -44,11 +44,11 @@ roteiro.value = ler('rascunho', EXEMPLO);
 function atualizarTexto() {
   const texto = roteiro.value;
   const palavras = texto.trim() ? texto.trim().split(/\s+/).length : 0;
-  const s = Math.round(palavras / (2.5 * ajustes.velocidade));
+  const lido = prepararParaFala(texto);
+  const s = Math.round(lido.trim().split(/\s+/).length / (2.6 * ajustes.velocidade));
   $('contagem').textContent = palavras
     ? `${palavras} ${palavras === 1 ? 'palavra' : 'palavras'}, cerca de ${s < 60 ? `${Math.max(s, 1)} s` : `${Math.floor(s / 60)} min ${s % 60} s`}`
     : '';
-  const lido = prepararParaFala(texto);
   $('previa').hidden = lido === texto;
   $('previa-texto').textContent = lido;
   if (!geracao) $('gerar').disabled = !dividirEmFrases(texto).length;
