@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timbre: texto em voz, em português</title>
+<meta name="description" content="Escreva o roteiro e ouça em português do Brasil. Grátis, sem cadastro, direto no navegador.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1730" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<header class="topo">
+  <h1 class="marca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7.5v9M21 10.5v3"/></svg>Timbre</h1>
+  <button type="button" class="texto" id="abrir-gravacoes">Gravações</button>
+</header>
+
+<main>
+  <section class="papel" aria-label="Roteiro">
+    <textarea id="roteiro" maxlength="20000" placeholder="Escreva ou cole aqui o que você quer ouvir." aria-label="Texto do roteiro" spellcheck="true" lang="pt-BR"></textarea>
+    <div id="leitura" hidden></div>
+    <p class="rodape-papel"><span id="contagem"></span><button type="button" class="texto" id="acao-papel"></button></p>
+    <details id="previa"><summary>Ver como os números serão lidos</summary><p id="previa-texto"></p></details>
+  </section>
+
+  <aside class="painel">
+    <fieldset class="vozes" id="vozes"><legend>Voz</legend></fieldset>
+    <div class="linha">
+      <label for="misturar">Misturar com</label>
+      <select id="misturar"></select>
+    </div>
+    <div class="linha" id="linha-mistura" hidden>
+      <label for="mistura">Quanto da segunda voz</label>
+      <output id="mistura-valor" for="mistura"></output>
+      <input type="range" id="mistura" min="10" max="90" step="5">
+    </div>
+    <div class="linha">
+      <label for="velocidade">Velocidade</label>
+      <output id="velocidade-valor" for="velocidade"></output>
+      <input type="range" id="velocidade" min="0.7" max="1.4" step="0.05">
+    </div>
+  </aside>
+</main>
+
+<div class="barra">
+  <p id="situacao" role="status"></p>
+  <progress id="progresso" max="1" value="0" hidden></progress>
+  <div id="tocador" hidden>
+    <button type="button" id="tocar" aria-label="Ouvir"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-tocar" d="M7 4.5v15l12.5-7.5z"/><path class="i-pausar" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <input type="range" id="posicao" min="0" max="1" step="0.01" value="0" aria-label="Posição do áudio">
+    <span id="tempo"></span>
+  </div>
+  <div class="acoes" id="saidas" hidden>
+    <button type="button" id="baixar-mp3">MP3</button>
+    <button type="button" id="baixar-wav">WAV</button>
+    <button type="button" id="baixar-srt">Legenda</button>
+    <button type="button" id="compartilhar" hidden>Compartilhar</button>
+  </div>
+  <button type="button" class="principal" id="gerar">Gerar voz</button>
+</div>
+
+<dialog id="gravacoes" aria-labelledby="titulo-gravacoes">
+  <div class="cabeca"><h2 id="titulo-gravacoes">Gravações</h2><button type="button" class="texto" id="fechar-gravacoes">Fechar</button></div>
+  <p class="nota">Ficam guardadas só neste aparelho.</p>
+  <ul id="lista-gravacoes"></ul>
+  <footer>
+    <p>A voz é criada aqui no aparelho: seu texto não é enviado a nenhum servidor.</p>
+    <p>Software livre (GPL-3.0). Usa a voz <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a> e a pronúncia <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a>. A leitura de números nasceu na nossa edição do <a href="https://github.com/jamiepine/voicebox">Voicebox</a>. <a href="https://github.com/LJRADAR/timbre-voz">Código deste app</a></p>
+  </footer>
+</dialog>
+<audio id="audio" preload="auto"></audio>
+</body>
+</html>

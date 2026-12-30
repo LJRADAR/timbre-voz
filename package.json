@@ -1,0 +1,1 @@
+{"name":"timbre-voz","version":"0.1.0","private":true,"type":"module","license":"GPL-3.0-or-later","scripts":{"dev":"vite","build":"vite build","test":"node --test testes/*.test.js"},"dependencies":{"@breezystack/lamejs":"^1.2.7","@fontsource-variable/instrument-sans":"^6.0.0","@huggingface/transformers":"^3.8.1"},"devDependencies":{"vite":"^8.4.6"}}
