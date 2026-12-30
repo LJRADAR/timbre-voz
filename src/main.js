@@ -3,14 +3,10 @@ import './estilo.css';
 import { montar, paraSrt, paraWav, wavParaMp3 } from './audio.js';
 import { apagar, guardar, listar } from './guardar.js';
 import { dividirEmFrases, prepararParaFala } from './texto.js';
+import { acharVoz, GRUPOS, motorDe } from './vozes.js';
 
 const $ = (id) => document.getElementById(id);
-const VOZES = [
-  { id: 'pf_dora', nome: 'Dora', tipo: 'feminina' },
-  { id: 'pm_alex', nome: 'Alex', tipo: 'masculina' },
-  { id: 'pm_santa', nome: 'Noel', tipo: 'masculina' },
-];
-const nomeVoz = (id) => VOZES.find((v) => v.id === id)?.nome ?? '';
+const nomeVoz = (id) => acharVoz(id)?.nome ?? '';
 const ehIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 // ── Rascunho e ajustes ───────────────────────────────────────────────
@@ -29,11 +25,13 @@ const gravar = (chave, valor) => {
 const EXEMPLO =
   'Apartamento de 120 m² na Av. Paulista, com 3 dorms e 2 vagas, por R$ 850.000. Visitas das 9h às 17h30. Vem conhecer!';
 const ajustes = { voz: 'pf_dora', misturar: '', mistura: 50, velocidade: 1, ...ler('ajustes', {}) };
+if (!acharVoz(ajustes.voz)) ajustes.voz = 'pf_dora';
 
 let gravacao = null; // { texto, voz, wav, tempos, duracao, data }
 let geracao = null; // { id, frases, audios }
 let endereco = null;
-let motor = null;
+let motor = null; // { nome, worker }
+let amostra = null; // { id, voz, audios }
 let proximoId = 1;
 
 const audio = $('audio');
@@ -93,6 +91,7 @@ function desenhar() {
   const gerando = !!geracao;
   $('tocador').hidden = $('saidas').hidden = !gravacao;
   $('progresso').hidden = !gerando;
+  $('abrir-vozes').disabled = gerando;
   $('gerar').textContent = gerando ? 'Parar' : gravacao ? 'Gerar de novo' : 'Gerar voz';
   $('gerar').classList.toggle('parar', gerando || !!gravacao);
   $('acao-papel').textContent = gerando ? '' : gravacao ? 'Editar texto' : 'Limpar';
@@ -101,13 +100,38 @@ function desenhar() {
 }
 
 // ── Geração ──────────────────────────────────────────────────────────
-function ligarMotor() {
-  if (motor) return motor;
-  motor = new Worker(new URL('./motor.worker.js', import.meta.url), { type: 'module' });
-  motor.onmessage = ({ data }) => receber(data);
-  motor.onerror = (e) => receber({ tipo: 'erro', id: geracao?.id, mensagem: e.message || 'O motor de voz não abriu.' });
-  return motor;
+function desligarMotor() {
+  motor?.worker.terminate();
+  motor = null;
 }
+/** Um motor por vez, para caber na memória do celular. */
+function ligarMotor(nome) {
+  if (motor?.nome === nome) return motor.worker;
+  desligarMotor();
+  const worker = new Worker(new URL('./motor.worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => (amostra && data.id === amostra.id ? receberAmostra(data) : receber(data));
+  worker.onerror = (e) => {
+    const m = { tipo: 'erro', id: geracao?.id ?? amostra?.id, mensagem: e.message || 'O motor de voz não abriu.' };
+    amostra ? receberAmostra(m) : receber(m);
+  };
+  motor = { nome, worker };
+  return worker;
+}
+
+function pedirVoz(id, frases, voz, velocidade) {
+  const nome = motorDe(voz.a);
+  ligarMotor(nome).postMessage({
+    tipo: 'gerar',
+    id,
+    motor: nome,
+    base: new URL('./', document.baseURI).href,
+    frases,
+    voz,
+    velocidade,
+    threads: self.crossOriginIsolated && !ehIOS ? Math.min(4, navigator.hardwareConcurrency || 1) : 1,
+  });
+}
+const mb = (n) => Math.round(n / 1048576);
 
 function gerar() {
   const texto = roteiro.value.trim();
@@ -120,47 +144,38 @@ function gerar() {
   situacao('Preparando a voz…');
   $('progresso').removeAttribute('value');
   desenhar();
-  const b = ajustes.misturar && ajustes.misturar !== ajustes.voz ? ajustes.misturar : null;
-  ligarMotor().postMessage({
-    tipo: 'gerar',
-    id: geracao.id,
-    base: new URL('./', document.baseURI).href,
-    frases,
-    voz: { a: ajustes.voz, b, mistura: ajustes.mistura / 100 },
-    velocidade: ajustes.velocidade,
-    threads: self.crossOriginIsolated && !ehIOS ? Math.min(4, navigator.hardwareConcurrency || 1) : 1,
-  });
+  const b = motorDe(ajustes.voz) === 'kokoro' && ajustes.misturar !== ajustes.voz ? ajustes.misturar || null : null;
+  geracao.voz.misturar = b ?? '';
+  pedirVoz(geracao.id, frases, { a: ajustes.voz, b, mistura: ajustes.mistura / 100 }, ajustes.velocidade);
 }
 
 function parar() {
-  motor?.postMessage({ tipo: 'parar' });
+  motor?.worker.postMessage({ tipo: 'parar' });
   geracao = null;
   situacao('');
   voltarAEditar();
 }
 
 async function receber(m) {
-  if (!geracao) return;
+  if (!geracao || m.id !== geracao.id) return;
   if (m.tipo === 'baixando') {
-    const mb = (n) => Math.round(n / 1048576);
     situacao(`Baixando a voz: ${mb(m.feito)} de ${mb(m.total)} MB. É só na primeira vez.`);
     $('progresso').value = m.feito / m.total;
     return;
   }
-  if (m.id !== geracao.id) return;
   const total = geracao.frases.length;
   if (m.tipo === 'pronto') {
     situacao(total === 1 ? 'Gravando…' : `Gravando 1 de ${total} frases`);
     $('progresso').value = 0;
   } else if (m.tipo === 'frase') {
     geracao.audios[m.i] = m.audio;
+    geracao.taxa = m.taxa;
     $('leitura').querySelector(`[data-i="${m.i}"]`)?.classList.add('pronta');
     $('progresso').value = (m.i + 1) / total;
     if (m.i + 1 < total) situacao(`Gravando ${m.i + 2} de ${total} frases`);
   } else if (m.tipo === 'erro') {
     console.error(m.mensagem);
-    motor?.terminate();
-    motor = null;
+    desligarMotor();
     geracao = null;
     voltarAEditar();
     situacao(
@@ -170,13 +185,13 @@ async function receber(m) {
       true,
     );
   } else if (m.tipo === 'fim') {
-    const { texto, frases, audios, voz } = geracao;
-    const r = montar(frases.map((f, i) => ({ ...f, audio: audios[i] })), voz.velocidade);
+    const { texto, frases, audios, voz, taxa } = geracao;
+    const r = montar(frases.map((f, i) => ({ ...f, audio: audios[i] })), voz.velocidade, taxa);
     const nova = {
       texto,
       frases,
       voz,
-      wav: paraWav(r.audio),
+      wav: paraWav(r.audio, taxa),
       tempos: r.tempos,
       duracao: r.duracao,
       data: Date.now(),
@@ -340,11 +355,23 @@ $('gravacoes').onclick = (e) => e.target === $('gravacoes') && $('gravacoes').cl
 
 // ── Ajustes de voz ───────────────────────────────────────────────────
 function desenharAjustes() {
-  const outras = VOZES.filter((v) => v.id !== ajustes.voz);
-  if (!outras.some((v) => v.id === ajustes.misturar)) ajustes.misturar = '';
-  $('misturar').replaceChildren(new Option('Nenhuma', ''), ...outras.map((v) => new Option(v.nome, v.id)));
+  const v = acharVoz(ajustes.voz);
+  $('voz-nome').textContent = v.nome;
+  $('voz-tipo').textContent = v.tipo;
+  const mistura = motorDe(v.id) === 'kokoro';
+  $('linha-misturar').hidden = !mistura;
+  if (ajustes.misturar === ajustes.voz) ajustes.misturar = '';
+  $('misturar').replaceChildren(
+    new Option('Nenhuma', ''),
+    ...GRUPOS.map((g) => {
+      const o = document.createElement('optgroup');
+      o.label = g.nome;
+      o.append(...g.vozes.filter((x) => x.id !== v.id && motorDe(x.id) === 'kokoro').map((x) => new Option(x.nome, x.id)));
+      return o;
+    }).filter((o) => o.children.length),
+  );
   $('misturar').value = ajustes.misturar;
-  $('linha-mistura').hidden = !ajustes.misturar;
+  $('linha-mistura').hidden = !mistura || !ajustes.misturar;
   $('mistura').value = ajustes.mistura;
   $('mistura-valor').textContent = `${ajustes.mistura}%`;
   $('velocidade').value = ajustes.velocidade;
@@ -357,13 +384,99 @@ function mudar(novo) {
   atualizarContagem();
 }
 const atualizarContagem = () => roteiro.hidden || atualizarTexto();
-for (const v of VOZES) {
-  const l = document.createElement('label');
-  const r = Object.assign(document.createElement('input'), { type: 'radio', name: 'voz', value: v.id, checked: v.id === ajustes.voz });
-  r.onchange = () => mudar({ voz: v.id });
-  l.append(r, Object.assign(document.createElement('strong'), { textContent: v.nome }), Object.assign(document.createElement('small'), { textContent: v.tipo }));
-  $('vozes').append(l);
+
+// ── Lista de vozes, com amostra ──────────────────────────────────────
+const TEXTO_AMOSTRA = 'Oi! Esta é a minha voz. Vamos contar uma boa história juntos?';
+const amostras = new Map(); // id -> endereço do áudio pronto
+const tocaAmostra = new Audio();
+const botaoOuvir = (id) => $('lista-vozes').querySelector(`[data-ouvir="${id}"]`);
+
+function pararAmostra() {
+  tocaAmostra.pause();
+  if (amostra) {
+    motor?.worker.postMessage({ tipo: 'parar' });
+    const b = botaoOuvir(amostra.voz);
+    if (b) b.textContent = 'Ouvir';
+    amostra = null;
+  }
+  $('situacao-vozes').textContent = '';
 }
+function tocarAmostra(id) {
+  tocaAmostra.src = amostras.get(id);
+  tocaAmostra.play().catch(() => {
+    // O iPhone só toca logo depois de um toque
+    $('situacao-vozes').textContent = `${nomeVoz(id)} está pronta. Toque em Ouvir de novo.`;
+  });
+}
+function ouvirAmostra(id) {
+  pararAmostra();
+  if (amostras.has(id)) return tocarAmostra(id);
+  amostra = { id: proximoId++, voz: id, audios: [] };
+  botaoOuvir(id).textContent = 'Aguarde';
+  $('situacao-vozes').textContent = `Preparando ${nomeVoz(id)}…`;
+  pedirVoz(amostra.id, dividirEmFrases(TEXTO_AMOSTRA), { a: id, b: null, mistura: 0 }, 1);
+}
+function receberAmostra(m) {
+  const nome = nomeVoz(amostra.voz);
+  if (m.tipo === 'baixando') $('situacao-vozes').textContent = `Baixando ${nome}: ${mb(m.feito)} de ${mb(m.total)} MB. É só na primeira vez.`;
+  else if (m.tipo === 'pronto') $('situacao-vozes').textContent = `Preparando ${nome}…`;
+  else if (m.tipo === 'frase') {
+    amostra.audios[m.i] = m.audio;
+    amostra.taxa = m.taxa;
+  } else if (m.tipo === 'fim') {
+    const { voz, audios, taxa } = amostra;
+    const r = montar(dividirEmFrases(TEXTO_AMOSTRA).map((f, i) => ({ ...f, audio: audios[i] })), 1, taxa);
+    amostras.set(voz, URL.createObjectURL(paraWav(r.audio, taxa)));
+    amostra = null;
+    botaoOuvir(voz).textContent = 'Ouvir';
+    $('situacao-vozes').textContent = '';
+    tocarAmostra(voz);
+  } else if (m.tipo === 'erro') {
+    console.error(m.mensagem);
+    botaoOuvir(amostra.voz).textContent = 'Ouvir';
+    amostra = null;
+    desligarMotor();
+    $('situacao-vozes').textContent = navigator.onLine
+      ? `${nome} não abriu neste aparelho. Escolha outra voz ou tente de novo.`
+      : `Sem internet para baixar ${nome}.`;
+  }
+}
+
+for (const g of GRUPOS) {
+  const s = document.createElement('section');
+  const nota = Object.assign(document.createElement('p'), { className: 'nota', textContent: g.nota });
+  if (g.link) nota.append(' ', Object.assign(document.createElement('a'), { textContent: g.link[0], href: g.link[1], target: '_blank', rel: 'noopener' }));
+  const ul = document.createElement('ul');
+  for (const v of g.vozes) {
+    const li = Object.assign(document.createElement('li'), { className: 'voz' });
+    const escolher = Object.assign(document.createElement('button'), { type: 'button', className: 'escolher' });
+    escolher.dataset.voz = v.id;
+    escolher.append(Object.assign(document.createElement('strong'), { textContent: v.nome }), Object.assign(document.createElement('small'), { textContent: v.tipo }));
+    escolher.onclick = () => {
+      mudar({ voz: v.id });
+      $('vozes').close();
+    };
+    const ouvir = Object.assign(document.createElement('button'), { type: 'button', className: 'texto', textContent: 'Ouvir' });
+    ouvir.dataset.ouvir = v.id;
+    ouvir.setAttribute('aria-label', `Ouvir ${v.nome}, ${v.tipo}`);
+    ouvir.onclick = () => ouvirAmostra(v.id);
+    li.append(escolher, ouvir);
+    ul.append(li);
+  }
+  s.append(Object.assign(document.createElement('h3'), { textContent: g.nome }), nota, ul);
+  $('lista-vozes').append(s);
+}
+$('abrir-vozes').onclick = () => {
+  if (geracao) return;
+  audio.pause();
+  for (const b of $('lista-vozes').querySelectorAll('[data-voz]')) b.setAttribute('aria-pressed', b.dataset.voz === ajustes.voz);
+  $('vozes').showModal();
+  $('lista-vozes').querySelector('[aria-pressed="true"]').scrollIntoView({ block: 'center' });
+};
+$('vozes').onclose = pararAmostra;
+$('fechar-vozes').onclick = () => $('vozes').close();
+$('vozes').onclick = (e) => e.target === $('vozes') && $('vozes').close();
+
 $('misturar').onchange = (e) => mudar({ misturar: e.target.value });
 $('mistura').oninput = (e) => mudar({ mistura: +e.target.value });
 $('velocidade').oninput = (e) => mudar({ velocidade: +e.target.value });

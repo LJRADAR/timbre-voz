@@ -27,8 +27,8 @@
   </section>
 
   <aside class="painel">
-    <fieldset class="vozes" id="vozes"><legend>Voz</legend></fieldset>
-    <div class="linha">
+    <button type="button" id="abrir-vozes"><span><strong id="voz-nome"></strong><small id="voz-tipo"></small></span><span class="trocar">Trocar voz</span></button>
+    <div class="linha" id="linha-misturar">
       <label for="misturar">Misturar com</label>
       <select id="misturar"></select>
     </div>
@@ -62,13 +62,19 @@
   <button type="button" class="principal" id="gerar">Gerar voz</button>
 </div>
 
+<dialog id="vozes" aria-labelledby="titulo-vozes">
+  <div class="cabeca"><h2 id="titulo-vozes">Vozes</h2><button type="button" class="texto" id="fechar-vozes">Fechar</button></div>
+  <p id="situacao-vozes" role="status"></p>
+  <div id="lista-vozes"></div>
+</dialog>
+
 <dialog id="gravacoes" aria-labelledby="titulo-gravacoes">
   <div class="cabeca"><h2 id="titulo-gravacoes">Gravações</h2><button type="button" class="texto" id="fechar-gravacoes">Fechar</button></div>
   <p class="nota">Ficam guardadas só neste aparelho.</p>
   <ul id="lista-gravacoes"></ul>
   <footer>
     <p>A voz é criada aqui no aparelho: seu texto não é enviado a nenhum servidor.</p>
-    <p>Software livre (GPL-3.0). Usa a voz <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a> e a pronúncia <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a>. A leitura de números nasceu na nossa edição do <a href="https://github.com/jamiepine/voicebox">Voicebox</a>. <a href="https://github.com/LJRADAR/timbre-voz">Código deste app</a></p>
+    <p>Software livre (GPL-3.0). Vozes: <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a>, <a href="https://huggingface.co/rhasspy/piper-voices">Piper</a> (Edresson: <a href="https://github.com/Edresson/TTS-Portuguese-Corpus">TTS-Portuguese Corpus</a>, CC BY 4.0) e <a href="https://huggingface.co/Supertone/supertonic-3">Supertonic 3</a> (<a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE">OpenRAIL-M</a>, com regras de uso). Pronúncia: <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a>. A leitura de números nasceu na nossa edição do <a href="https://github.com/jamiepine/voicebox">Voicebox</a>. <a href="https://github.com/LJRADAR/timbre-voz">Código deste app</a></p>
   </footer>
 </dialog>
 <audio id="audio" preload="auto"></audio>

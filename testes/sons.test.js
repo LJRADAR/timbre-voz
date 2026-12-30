@@ -22,3 +22,14 @@ test('monta áudio, tempos e legenda', async () => {
   assert.match(srt, /^1\n00:00:00,000 --> 00:00:01,000\nOlá, tudo bem\?\n\n2\n00:00:01,500/);
   assert.match(srt, /--> 00:00:03,500\n/);
 });
+test('catálogo: ids únicos e motor certo', async () => {
+  const { VOZES, motorDe } = await import('../src/vozes.js');
+  assert.equal(VOZES.length, 68);
+  assert.equal(new Set(VOZES.map((v) => v.id)).size, 68);
+  assert.deepEqual(['pf_dora', 'piper:faber', 'super:F1'].map(motorDe), ['kokoro', 'piper', 'super']);
+});
+test('sons do Piper: começo, fim, separador e til decomposto', async () => {
+  const { paraIdsPiper } = await import('../src/fonemas.js');
+  const mapa = { _: [0], '^': [1], $: [2], ' ': [3], ',': [8], a: [14], t: [32], 'ʃ': [96], '\u0303': [141] };
+  assert.deepEqual(paraIdsPiper('tʃ_ã, a', mapa), [1, 0, 32, 0, 96, 0, 14, 0, 141, 0, 8, 0, 3, 0, 14, 0, 2]);
+});
