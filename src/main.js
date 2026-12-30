@@ -3,6 +3,8 @@ import './estilo.css';
 import { alturas, montar, paraSrt, paraWav, wavParaMp3 } from './audio.js';
 import { apagar, guardar, listar } from './guardar.js';
 import { aplicarPronuncias, dividirEmFrases, prepararParaFala } from './texto.js';
+import * as motor from './motor.js';
+import { criarEstudio } from './video/tela.js';
 import { acharVoz, GRUPOS, motorDe, VOZES } from './vozes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +21,7 @@ const icone = (nome, classe = '') => {
   return t.content.firstChild;
 };
 const nomeVoz = (id) => acharVoz(id)?.nome ?? '';
-const ehIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const { ehIOS } = motor;
 const mb = (n) => Math.round(n / 1048576);
 
 // ── Rascunho e ajustes ───────────────────────────────────────────────
@@ -47,11 +49,9 @@ const favoritas = new Set(ler('favoritas', []));
 let pronuncias = ler('pronuncias', []);
 
 let gravacao = null; // { texto, voz, wav, tempos, duracao, data }
-let geracao = null; // { id, frases, audios }
+let geracao = null; // { frases, audios }
 let endereco = null;
-let motor = null; // { nome, worker }
-let amostra = null; // { id, voz, audios }
-let proximoId = 1;
+let amostra = null; // { voz, audios, frases }
 
 const audio = $('audio');
 const roteiro = $('roteiro');
@@ -64,9 +64,17 @@ const frasesDe = (texto, pausas = 1) =>
 // ── Seções ───────────────────────────────────────────────────────────
 function irPara(aba) {
   document.body.dataset.aba = aba;
+  if (aba === 'roteiro' || aba === 'video') {
+    if (document.body.dataset.tela !== aba) audio.pause();
+    document.body.dataset.tela = aba;
+    if (aba === 'roteiro') estudio.pausar();
+    marcarVozAtual();
+  }
+  const { tela } = document.body.dataset;
   const largo = matchMedia('(min-width: 900px)').matches;
   for (const b of document.querySelectorAll('[data-ir]')) {
-    const atual = b.dataset.ir === aba || (largo && aba === 'roteiro' && b.dataset.ir === 'vozes');
+    const lateral = aba === 'gravacoes' ? 'gravacoes' : 'vozes';
+    const atual = largo ? b.dataset.ir === tela || b.dataset.ir === lateral : b.dataset.ir === aba;
     atual ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   }
   if (aba !== 'vozes' && !largo) pararAmostra();
@@ -168,62 +176,32 @@ function desenhar() {
   atualizarTexto();
 }
 
-// ── Motor de voz ─────────────────────────────────────────────────────
-function desligarMotor() {
-  motor?.worker.terminate();
-  motor = null;
-}
-/** Um motor por vez, para caber na memória do celular. */
-function ligarMotor(nome) {
-  if (motor?.nome === nome) return motor.worker;
-  desligarMotor();
-  const worker = new Worker(new URL('./motor.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }) => (amostra && data.id === amostra.id ? receberAmostra(data) : receber(data));
-  worker.onerror = (e) => {
-    const m = { tipo: 'erro', id: geracao?.id ?? amostra?.id, mensagem: e.message || 'O motor de voz não abriu.' };
-    amostra ? receberAmostra(m) : receber(m);
-  };
-  motor = { nome, worker };
-  return worker;
-}
-function pedirVoz(id, frases, voz, velocidade) {
-  const nome = motorDe(voz.a);
-  ligarMotor(nome).postMessage({
-    tipo: 'gerar',
-    id,
-    motor: nome,
-    base: new URL('./', document.baseURI).href,
-    frases,
-    voz,
-    velocidade,
-    threads: self.crossOriginIsolated && !ehIOS ? Math.min(4, navigator.hardwareConcurrency || 1) : 1,
-  });
-}
-
+// ── Geração ──────────────────────────────────────────────────────────
 function gerar() {
   const texto = roteiro.value.trim();
   const frases = frasesDe(texto, ajustes.pausas);
   if (!frases.length) return;
+  if (estudio.ocupado()) return situacao('Espere o vídeo ficar pronto para gerar outra voz.');
   pararAmostra();
   audio.pause();
   gravacao = null;
   const b = motorDe(ajustes.voz) === 'kokoro' ? ajustes.misturar || null : null;
-  geracao = { id: proximoId++, texto, frases, audios: [], voz: { ...ajustes, misturar: b ?? '' } };
+  geracao = { texto, frases, audios: [], voz: { ...ajustes, misturar: b ?? '' } };
   mostrarLeitura(frases, 0);
   situacao(`Chamando ${nomeVoz(ajustes.voz)}…`);
   progresso(0);
   desenhar();
-  pedirVoz(geracao.id, frases, { a: ajustes.voz, b, mistura: ajustes.mistura / 100 }, ajustes.velocidade);
+  motor.pedir(frases, { a: ajustes.voz, b, mistura: ajustes.mistura / 100 }, ajustes.velocidade, receber);
 }
 function parar() {
-  motor?.worker.postMessage({ tipo: 'parar' });
+  motor.parar();
   geracao = null;
   situacao('');
   voltarAEditar();
 }
 
 async function receber(m) {
-  if (!geracao || m.id !== geracao.id) return;
+  if (!geracao) return;
   const total = geracao.frases.length;
   if (m.tipo === 'baixando') {
     situacao(`Baixando a voz: ${mb(m.feito)} de ${mb(m.total)} MB. É só na primeira vez.`);
@@ -238,8 +216,6 @@ async function receber(m) {
     progresso((m.i + 1) / total);
     if (m.i + 1 < total) situacao(`Gravando ${m.i + 2} de ${total} frases`);
   } else if (m.tipo === 'erro') {
-    console.error(m.mensagem);
-    desligarMotor();
     geracao = null;
     voltarAEditar();
     situacao(
@@ -448,7 +424,7 @@ function pararAmostra() {
   tocaAmostra.pause();
   fimDaAmostra();
   if (amostra) {
-    motor?.worker.postMessage({ tipo: 'parar' });
+    motor.parar();
     linhaDe(amostra.voz)?.classList.remove('carregando');
     amostra = null;
   }
@@ -470,15 +446,16 @@ function ouvirAmostra(id) {
   const repetir = amostraTocando === id;
   pararAmostra();
   if (repetir) return;
-  if (geracao) return avisoVozes('Espere a gravação terminar para ouvir amostras.');
+  if (geracao || estudio.ocupado()) return avisoVozes('Espere a gravação terminar para ouvir amostras.');
   if (amostras.has(id)) return tocarAmostra(id);
   const frases = frasesDe(TEXTO_AMOSTRA);
-  amostra = { id: proximoId++, voz: id, audios: [], frases };
+  amostra = { voz: id, audios: [], frases };
   linhaDe(id)?.classList.add('carregando');
   avisoVozes(`Chamando ${nomeVoz(id)}…`);
-  pedirVoz(amostra.id, frases, { a: id, b: null, mistura: 0 }, 1);
+  motor.pedir(frases, { a: id, b: null, mistura: 0 }, 1, receberAmostra);
 }
 function receberAmostra(m) {
+  if (!amostra) return;
   const { voz } = amostra;
   const nome = nomeVoz(voz);
   if (m.tipo === 'baixando') avisoVozes(`Baixando ${nome}: ${mb(m.feito)} de ${mb(m.total)} MB. É só na primeira vez.`);
@@ -495,10 +472,8 @@ function receberAmostra(m) {
     avisoVozes('');
     tocarAmostra(voz);
   } else if (m.tipo === 'erro') {
-    console.error(m.mensagem);
     linhaDe(voz)?.classList.remove('carregando');
     amostra = null;
-    desligarMotor();
     avisoVozes(navigator.onLine ? `${nome} não abriu neste aparelho. Escolha outra ou tente de novo.` : `Sem internet para baixar ${nome}.`);
   }
 }
@@ -507,17 +482,33 @@ function receberAmostra(m) {
 let filtro = 'todas';
 const simples = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/** Na tela de vídeo, a lista escolhe a voz da pessoa selecionada. */
+const vozAtual = () => (document.body.dataset.tela === 'video' ? estudio.vozDaPessoa() : ajustes.voz);
+function marcarVozAtual() {
+  const id = vozAtual();
+  for (const li of $('lista-vozes').querySelectorAll('.voz')) {
+    li.classList.toggle('atual', li.dataset.voz === id);
+    li.querySelector('.escolher').setAttribute('aria-pressed', li.dataset.voz === id);
+  }
+}
+
 function linhaDaVoz(v) {
   const capa = pintarCapa(criar('button', { type: 'button', className: 'capa' }), v.id);
   capa.setAttribute('aria-label', `Ouvir ${v.nome}, ${v.tipo}`);
   capa.append(icone('tocar', 'mini'));
   capa.onclick = () => ouvirAmostra(v.id);
   const escolher = criar('button', { type: 'button', className: 'escolher' }, criar('strong', { textContent: v.nome }), criar('small', { textContent: v.tipo }));
-  escolher.setAttribute('aria-pressed', v.id === ajustes.voz);
+  escolher.setAttribute('aria-pressed', v.id === vozAtual());
   escolher.onclick = () => {
-    if (geracao) return;
-    mudar({ voz: v.id });
-    if (document.body.dataset.aba === 'vozes') irPara('roteiro');
+    const { tela } = document.body.dataset;
+    if (tela === 'video') {
+      estudio.escolherVoz(v.id);
+      marcarVozAtual();
+    } else {
+      if (geracao) return;
+      mudar({ voz: v.id });
+    }
+    if (document.body.dataset.aba === 'vozes') irPara(tela);
   };
   const favorita = criar('button', { type: 'button', className: 'favorita' }, icone('coracao'));
   favorita.setAttribute('aria-label', `Favoritar ${v.nome}, ${v.tipo}`);
@@ -528,7 +519,7 @@ function linhaDaVoz(v) {
     favorita.setAttribute('aria-pressed', favoritas.has(v.id));
     if (filtro === 'favoritas') desenharVozes();
   };
-  const classes = ['voz', v.id === ajustes.voz && 'atual', amostra?.voz === v.id && 'carregando', amostraTocando === v.id && 'tocando-amostra'];
+  const classes = ['voz', v.id === vozAtual() && 'atual', amostra?.voz === v.id && 'carregando', amostraTocando === v.id && 'tocando-amostra'];
   return criar('li', { className: classes.filter(Boolean).join(' '), dados: { voz: v.id } }, capa, escolher, favorita);
 }
 function desenharVozes() {
@@ -590,12 +581,7 @@ function mudar(novo) {
   Object.assign(ajustes, novo);
   desenharAjustes();
   gravar('ajustes', ajustes);
-  if (novo.voz) {
-    for (const li of $('lista-vozes').querySelectorAll('.voz')) {
-      li.classList.toggle('atual', li.dataset.voz === novo.voz);
-      li.querySelector('.escolher').setAttribute('aria-pressed', li.dataset.voz === novo.voz);
-    }
-  }
+  if (novo.voz) marcarVozAtual();
   atualizarTexto();
 }
 $('misturar').onchange = (e) => mudar({ misturar: e.target.value });
@@ -636,6 +622,21 @@ for (const [botao, janela] of [['abrir-pronuncia', 'pronuncia'], ['abrir-sobre',
   };
 }
 
+// ── Vídeo ────────────────────────────────────────────────────────────
+const estudio = criarEstudio({
+  $, criar, icone, pintarCapa, baixar, paraFala, irPara, marcarVozAtual, mb, relogio,
+  antesDeGerar() {
+    if (geracao) return false;
+    pararAmostra();
+    audio.pause();
+    return true;
+  },
+  mostrarVozes() {
+    irPara('vozes');
+    $('lista-vozes').querySelector('.atual')?.scrollIntoView({ block: 'center' });
+  },
+});
+
 // ── Início ───────────────────────────────────────────────────────────
 roteiro.oninput = () => {
   gravar('rascunho', roteiro.value);
@@ -649,7 +650,7 @@ $('acao-papel').onclick = () => {
 };
 $('gerar').onclick = () => (geracao ? parar() : gerar());
 document.onkeydown = (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !geracao) gerar();
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !geracao && document.body.dataset.tela === 'roteiro') gerar();
 };
 
 desenharVozes();
@@ -662,7 +663,7 @@ irPara('roteiro');
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('sw.js').then(async () => {
     await navigator.serviceWorker.ready;
-    if (self.crossOriginIsolated || ehIOS || sessionStorage.getItem('timbre:recarregado') || geracao || gravacao || amostra) return;
+    if (self.crossOriginIsolated || ehIOS || sessionStorage.getItem('timbre:recarregado') || geracao || gravacao || amostra || estudio.emUso()) return;
     sessionStorage.setItem('timbre:recarregado', '1');
     location.reload();
   }).catch(console.error);
